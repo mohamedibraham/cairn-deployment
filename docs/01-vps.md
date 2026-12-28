@@ -55,7 +55,7 @@ The repository setup follows the [Docker documentation](https://docs.docker.com/
 
 **Result:** `github_user` runs Docker and has its own SSH key, without `sudo`.
 
-![Docker and groups](screenshots/04-docker.png)
+![Docker versions and running containers](screenshots/04-docker.png)
 
 **Why:** a dedicated key can be revoked on its own. Note that the `docker` group is effectively root access, so the key is treated as highly sensitive.
 
@@ -122,7 +122,9 @@ Both `-f` files must be passed on every `up`, otherwise nginx returns to plain H
 ssh -i <key> -L 3001:localhost:3000 ubuntu@<ELASTIC_IP>   # then open http://localhost:3001
 ```
 
-![Grafana](screenshots/07-grafana.png)
+![Infrastructure dashboard](screenshots/07-grafana.png)
+![FastAPI dashboard](screenshots/07-grafana-fastapi.png)
+![LLM dashboard](screenshots/07b-grafana-llm.png)
 
 **Why:** Grafana, Prometheus and Alertmanager listen on `127.0.0.1` only.
 
@@ -151,7 +153,7 @@ ssh -i <key> -L 3001:localhost:3000 ubuntu@<ELASTIC_IP>   # then open http://loc
 | 30 GB gp3 volume | monthly, also while stopped |
 | Public IPv4 (Elastic IP) | per hour, also while stopped |
 
-Paid from AWS free plan credits. Actual figures: add them from Billing after the first week.
+Paid from AWS free plan credits.
 
 ## Problems found and fixed
 
