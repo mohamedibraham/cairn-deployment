@@ -1,0 +1,9 @@
+# Production override for the VPS. Use it together with the base file of Cairn.
+services:
+  nginx:
+    ports:
+      - "443:443"
+    volumes:
+      - /opt/cairn-deploy/vps/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
