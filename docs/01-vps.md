@@ -17,8 +17,6 @@ flowchart LR
     backend --> llm["Cohere / Gemini APIs"]
 ```
 
-Placeholders used below: `<ELASTIC_IP>`.
-
 ## 1. Server, network and DNS
 
 **Goal:** a server with a stable public address behind the domain.
@@ -28,14 +26,14 @@ Placeholders used below: `<ELASTIC_IP>`.
 | OS | Ubuntu Server 24.04 LTS |
 | Type | m7i-flex.large (2 vCPU, 8 GB) |
 | Disk | 30 GB gp3 |
-| Inbound | 22 from my IP, 80 and 443 from anywhere |
+| Inbound | 80 and 443 from anywhere; 22 from my IP at first, opened for CI in section 7 |
 
 An Elastic IP is associated with the instance. At Namecheap, `A` records for `@` and `www` point to it.
 
 **Result:** `nslookup cairnsource.space` returns the Elastic IP.
 
 ![EC2 instance](screenshots/01-ec2.png)
-![Security group](screenshots/02-security-group.png)
+![Security group before the CI stage](screenshots/02-security-group.png)
 ![DNS records](screenshots/03-dns.png)
 
 **Why:** the embedding model runs inside the backend next to the database and monitoring, so small instances are not enough.
@@ -145,6 +143,40 @@ ssh -i <key> -L 3001:localhost:3000 ubuntu@<ELASTIC_IP>   # then open http://loc
 
 **Why:** a backup is trusted only after it has been restored. Backups on the same disk are copied off the server with `scp`.
 
+## 7. Continuous deployment
+
+**Goal:** deploy a release from GitHub with one manual run, without giving CI a shell on the server.
+
+```mermaid
+flowchart LR
+    dev([Run workflow: v1.0.0]) --> gha[GitHub Actions]
+    gha -->|SSH, restricted key| entry[entry.sh]
+    entry --> backup[backup] --> checkout[checkout tag] --> up[compose up --build --wait] --> reload[reload nginx]
+    gha -->|HTTPS| health[/health/ready/]
+```
+
+The CI key is bound to a forced command in `authorized_keys`:
+
+```text
+restrict,command="/opt/cairn-deploy/entry.sh" ssh-rsa AAAA...
+```
+
+`entry.sh` accepts only a tag such as `v1.0.0`, pulls this repository, then runs `vps/deploy.sh`. The script is installed outside the synced folder, so a deployment does not overwrite it.
+
+| GitHub setting (environment `production`) | Content |
+|---|---|
+| Secret `SSH_PRIVATE_KEY` | private key of `github_user` |
+| Secret `SSH_KNOWN_HOSTS` | the server's public host key |
+| Variable `SERVER_HOST` | server address |
+
+**Result:** the workflow deployed `v1.0.0` and the public health check passed.
+
+![Successful workflow run](screenshots/10-actions.png)
+
+**Why, and the trade-off:** the preferred design was GitHub OIDC with port 22 opened only for the runner. On this AWS account, IAM identity providers require activating paid advanced features, which cannot be undone. Instead, port 22 is open to the internet with key authentication, and the CI key can do nothing except deploy a tag. This is weaker than an address allowlist.
+
+**Rollback:** run the workflow with an earlier tag. Database migrations are not reversed, so restore the backup taken before the deployment if the schema changed.
+
 ## Cost
 
 | Item | Billing |
@@ -163,10 +195,12 @@ Paid from AWS free plan credits.
 | `npm ci` failed | lock file out of sync | Regenerated `package-lock.json` |
 | Migrations crashed | `PostgresDsn` used as a string | Converted with `str()` |
 | nginx restart loop | duplicated `proxy_http_version` | Rewrote the server block |
+| `Host key verification failed` in CI | known hosts entry named the domain, the workflow connects by address | Stored the server host key under its address |
 | Upload returned 404 | no project existed, empty id in the URL | The UI asks to create a project first |
 
 ## Known limitations and next steps
 - A single server is a single point of failure.
 - Images are built on the server.
 - Off-server backups are manual; sending them to S3 is planned.
-- Deployment is manual; GitHub Actions is the next step.
+- Deployment is started by hand; there are no automated tests in the pipeline.
+- SSH is reachable from the internet because of the CI design.

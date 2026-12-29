@@ -15,12 +15,14 @@ The application repository shows how it is built. This repository shows how it i
 
 ## Stage 1 highlights
 - One origin for the web app and the API behind nginx, with HTTPS and automatic renewal.
-- Only ports 80 and 443 are open to everyone. SSH is limited to one address, and dashboards are reached through an SSH tunnel.
+- Web traffic uses ports 80 and 443. SSH accepts keys only, and dashboards are reached through an SSH tunnel.
+- One-click deployment of a release with GitHub Actions, using a key that can only deploy.
 - Prometheus, Grafana and Alertmanager run next to the application.
 - Daily backup script, with a restore test into a temporary database.
 
 ## Layout
 ```text
 docs/        step-by-step documentation and screenshots
-vps/         production nginx config, Compose override, backup and restore scripts
+vps/         production nginx config, Compose override, deploy, backup and restore scripts
+.github/     deployment workflow
 ```
